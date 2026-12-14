@@ -18,13 +18,13 @@
 В Hermes Desktop откройте ссылку:
 
 ```
-hermes://plugin/install?repo=OWNER/hermes-ai-usage&enable=1
+hermes://plugin/install?repo=alibapro/hermes-ai-usage&enable=1
 ```
 
 или в терминале:
 
 ```bash
-hermes plugins install OWNER/hermes-ai-usage
+hermes plugins install alibapro/hermes-ai-usage
 hermes plugins enable ai-usage
 ```
 
