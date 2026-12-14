@@ -1,5 +1,5 @@
 name: ai-usage
 label: AI Usage & Limits
-version: "1.1.0"
+version: "1.2.0"
 description: "Token usage, estimated cost and live rate-limit status per provider (Claude, Gemini, GPT, NVIDIA, ...) across every Hermes profile. Adds AI Usage and AI Limits pages plus a collapsible limits widget in the left panel."
 author: atatec

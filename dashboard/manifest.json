@@ -2,7 +2,7 @@
   "name": "ai-usage",
   "label": "AI Usage",
   "description": "Token usage and estimated cost per provider (Claude, Gemini, GPT, ...) across all profiles",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "icon": "BarChart3",
   "tab": {"hidden": true},
   "api": "plugin_api.py"

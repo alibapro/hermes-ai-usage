@@ -449,11 +449,42 @@ function LimitsPage() {
 // ── compact left-panel widget ─────────────────────────────────────────────────
 const SHORT = { anthropic: 'Claude', gemini: 'Gemini', google: 'Gemini', 'openai-codex': 'GPT', openai: 'GPT API', nvidia: 'NVIDIA' }
 
+const WLABEL = { 'Current session': '5 ч', Session: 'Сессия', 'Current week': 'Неделя', Weekly: 'Неделя', 'Opus week': 'Opus нед.', 'Sonnet week': 'Sonnet нед.' }
+function QuotaBar({ w, now }) {
+  const pct = Math.max(0, Math.min(100, w.used_percent || 0))
+  const col = pct >= 90 ? '#ef4444' : pct >= 70 ? '#f59e0b' : '#22c55e'
+  const left = w.reset_at ? w.reset_at - now : 0
+  return jsxs('div', {
+    style: { marginTop: 4 },
+    title: `${w.label}: использовано ${pct.toFixed(0)}%` + (w.reset_at ? `
+сброс ${fClock(w.reset_at)}` : ''),
+    children: [
+      jsxs('div', {
+        style: { display: 'flex', fontSize: 10.5, ...muted, fontVariantNumeric: 'tabular-nums' },
+        children: [
+          jsx('span', { style: { width: 46, flex: 'none' }, children: WLABEL[w.label] || w.label }),
+          jsx('span', { style: { color: col, fontWeight: 600 }, children: pct.toFixed(0) + '%' }),
+          jsx('span', { style: { marginLeft: 'auto' }, children: left > 0 ? '↻ ' + fDur(left) : '' })
+        ]
+      }),
+      jsxs('div', {
+        style: { position: 'relative', height: 5, marginTop: 2, borderRadius: 3, background: 'var(--ui-stroke-secondary)', overflow: 'hidden' },
+        children: [
+          jsx('div', { style: { width: `${pct}%`, height: '100%', background: col, borderRadius: 3, transition: 'width .6s' } }),
+          ...[25, 50, 75].map(t => jsx('span', { key: t, style: { position: 'absolute', left: `${t}%`, top: 0, bottom: 0, width: 1, background: 'var(--ui-text-quaternary)', opacity: 0.35 } }))
+        ]
+      })
+    ]
+  })
+}
+
 function LimitsMini() {
   const now = useNow()
   const [open, setOpen] = useState(() => CTX?.storage.get('mini-open', true) ?? true)
   const toggle = () => { setOpen(!open); CTX?.storage.set('mini-open', !open) }
   const q = useQuery({ queryKey: ['ai-usage', 'limits'], queryFn: () => CTX.rest('/limits'), refetchInterval: 5000 })
+  const qa = useQuery({ queryKey: ['ai-usage', 'account'], queryFn: () => CTX.rest('/account'), refetchInterval: 60000 })
+  const acct = qa.data?.providers || {}
   const provs = q.data?.providers || []
   const bad = provs.filter(p => p.state === 'blocked' || p.state === 'partial')
   const head = jsxs('button', {
@@ -489,11 +520,16 @@ function LimitsMini() {
           const until = c.state === 'blocked' ? c.last_error_reset_at : mc
           const left = until ? until - now : 0
           const qt = quotaOf(p)
+          const aw = ((acct[p.id] || {}).windows || []).filter(w => w.used_percent != null && w.scope === 'account')
           const tok = p.windows['5h'].tokens
           let pct, label, fill, exact
           if (until && left > 0) {
             pct = 100; fill = st.color; exact = true
             label = '⏳ ' + fDur(left)
+          } else if (aw.length) {
+            const mx = Math.max(...aw.map(w => w.used_percent))
+            pct = mx; exact = true; fill = mx >= 90 ? '#ef4444' : mx >= 70 ? '#f59e0b' : '#22c55e'
+            label = (acct[p.id].plan ? acct[p.id].plan + ' · ' : '') + `${fmtTok(tok)} / 5ч`
           } else if (qt) {
             pct = Math.min(100, (100 * qt.used) / qt.limit); exact = true
             fill = pct >= 90 ? '#ef4444' : pct >= 70 ? '#f59e0b' : '#22c55e'
@@ -517,7 +553,9 @@ function LimitsMini() {
                   jsx('span', { style: { marginLeft: 'auto', fontVariantNumeric: 'tabular-nums', color: until && left > 0 ? st.color : 'var(--ui-text-tertiary)', fontSize: 11 }, children: label })
                 ]
               }),
+              ...(aw.length ? aw.map(w => jsx(QuotaBar, { key: w.label, w, now })) : [
               jsxs('div', {
+                key: 'rel',
                 style: { position: 'relative', height: 5, marginTop: 3, borderRadius: 3, background: 'var(--ui-stroke-secondary)', overflow: 'hidden' },
                 children: [
                   jsx('div', {
@@ -530,6 +568,7 @@ function LimitsMini() {
                   ...[25, 50, 75].map(t => jsx('span', { key: t, style: { position: 'absolute', left: `${t}%`, top: 0, bottom: 0, width: 1, background: 'var(--ui-text-quaternary)', opacity: 0.35 } }))
                 ]
               })
+              ])
             ]
           })
         })
@@ -549,7 +588,7 @@ export default {
         id: 'limits-mini',
         area: PANES_AREA,
         title: 'Лимиты AI',
-        data: { placement: 'left', dock: { pane: 'sessions', pos: 'bottom' }, height: '170px' },
+        data: { placement: 'left', dock: { pane: 'sessions', pos: 'bottom' }, height: '240px' },
         render: () => jsx(LimitsMini, {})
       },
       { id: 'limits-page', area: ROUTES_AREA, data: { path: LIMITS_ROUTE }, render: () => jsx(LimitsPage, {}) },
